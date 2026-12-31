@@ -70,6 +70,17 @@ input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--b
 .on-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#aaa;margin-right:8px}
 .on-dot.y{background:#2ecc71;animation:pulse 1.6s infinite}
 .warn{color:var(--bad);font-weight:700;font-size:13px}
+:root.xmas{--bg:#0f1f17;--card:#1a2e23;--tx:#f6f1e7;--mut:#a9c5b4;--ac:#d7263d;--ac2:#f1c40f;--ok:#58d68d;--bad:#ff7b6b;--ln:#2c4a3a;--sh:0 8px 28px rgba(0,0,0,.4)}
+:root.xmas body{background:radial-gradient(ellipse at top,#1f4232 0%,#0f1f17 60%,#0a1410 100%) fixed}
+:root.xmas .bar{background:rgba(15,31,23,.94)}
+:root.xmas .bar::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;background:repeating-linear-gradient(90deg,#d7263d 0 18px,#f6f1e7 18px 30px,#2e8b57 30px 48px,#f1c40f 48px 58px);border-radius:0 0 6px 6px}
+:root.xmas .hero{background:linear-gradient(135deg,#d7263d,#f1c40f);color:#1a2e23}
+:root.xmas .hero small{color:#1a2e23}
+:root.xmas .gd button.w{background:#d7263d}
+:root.xmas .gd button.t{color:#f1c40f}
+:root.xmas .fab{background:linear-gradient(135deg,#d7263d,#f1c40f);color:#1a2e23}
+.flake{position:fixed;top:-6vh;color:#fff;pointer-events:none;z-index:2;animation:fall linear infinite;text-shadow:0 0 6px rgba(255,255,255,.6)}
+@keyframes fall{to{transform:translate3d(24px,110vh,0) rotate(360deg)}}
 .noanim .card,.noanim .row,.noanim .hero,.noanim .sw-in,.noanim .cal{animation:none!important}
 .kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--ln);font-size:15px}.kv:last-child{border:0}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0 10px;padding-bottom:2px}.chips button{border:0;background:var(--card);color:var(--mut);padding:7px 13px;border-radius:99px;font-weight:600;font-size:13px;white-space:nowrap;box-shadow:var(--sh)}.chips button.on{background:var(--ac);color:#fff}
@@ -98,6 +109,8 @@ input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--b
 const SB_URL='https://yjjtklsvghaenqvxncwq.supabase.co';
 const SB_KEY='sb_publishable_ZA97aLheGD6zayIb8KVw-A_8sbzIulI';
 const RATE=3.5, DAY_PAY=7000;
+let RATE_BY={sale:RATE,build:RATE,plant:RATE};
+const RK={sale:'Продажа',build:'Сборка',plant:'Комнатные'};
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const KIND={bonus:'Премия',tip:'Чаевые',fine:'Штраф'};
 const TABS=[['c','Чеки и зарплата'],['o','Заказы'],['p','Поставки'],['n','Заметки'],['k','Калькулятор'],['t','Итоги'],['a','Админка']];
@@ -115,9 +128,12 @@ let S={c:[],wd:[],adj:[],ord:[],notes:[],sup:[],boxes:[],aud:[],pres:[],prof:[]}
 let calc={e:'',show:'0'};
 let viewUser=null;
 function U(){ if(role!=='admin') return me.id; if(viewUser===null) return me.id; return viewUser==='all'?null:viewUser; }
-function own(x){ const u=U(); return !u||x.created_by===u; }
+function ownerOf(x){ return x.no_pay?'shop':(x.seller||x.created_by); }
+function own(x){ const u=U(); return !u||ownerOf(x)===u; }
 function ownerId(){ return U()||me.id; }
 let beatTimer=null;
+let xmasOn=localStorage.getItem('xmas')!=='0';
+function applyXmas(){ document.documentElement.classList.toggle('xmas',xmasOn); document.querySelectorAll('.flake').forEach(f=>f.remove()); if(!xmasOn) return; for(let i=0;i<36;i++){ const f=document.createElement('i'); f.className='flake'; f.textContent='❄'; f.style.left=(Math.random()*100)+'vw'; f.style.fontSize=(8+Math.random()*12)+'px'; f.style.animationDuration=(9+Math.random()*10)+'s'; f.style.animationDelay=(-Math.random()*16)+'s'; f.style.opacity=(.4+Math.random()*.5).toFixed(2); document.body.appendChild(f); } }
 
 function toast(t){ $('#app').insertAdjacentHTML('afterbegin',`<div class="msg" style="color:var(--ok)">${esc(t)}</div>`); setTimeout(()=>document.querySelector('.msg')?.remove(),2500); }
 function who(id){ return S.prof.find(p=>p.id===id)?.name || '—'; }
@@ -125,6 +141,7 @@ function who(id){ return S.prof.find(p=>p.id===id)?.name || '—'; }
 async function log(action,details){ try{ await sb.from('audit').insert({action,details:details||''}); }catch(e){} }
 
 async function boot(){
+  applyXmas();
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const {data}=await sb.auth.getSession();
   if(data.session) await enter(data.session.user); else loginScreen();
@@ -133,7 +150,7 @@ async function boot(){
 function loginScreen(msg){
   $('#bar').hidden=true; $('#fab').hidden=true;
   $('#app').innerHTML=`<div style="padding-top:40px">
-    <div style="font-size:44px;text-align:center">🌷</div>
+    <div style="font-size:44px;text-align:center">${xmasOn?'🎄':'🌷'}</div>
     <h2 style="text-align:center;margin:8px 0 18px">Зарплата</h2>
     <div class="card">
       <label class="f">Логин (email)</label><input id="lg" type="email" autocomplete="username" autocapitalize="none">
@@ -168,6 +185,8 @@ async function reload(){
   const bad=[c,wd,adj,ord,nt,sup,bx,prof].find(r=>r.error);
   if(bad) throw bad.error;
   const mine=prof.data.find(p=>p.id===me.id); if(mine){ role=mine.role; myName=mine.name; }
+  const st=await sb.from('app_settings').select('*');
+  if(!st.error&&st.data) st.data.forEach(x=>{ if(x.key.startsWith('rate_')) RATE_BY[x.key.slice(5)]=+x.value; });
   Object.assign(S,{c:c.data,wd:wd.data,adj:adj.data,ord:ord.data,notes:nt.data,sup:sup.data,boxes:bx.data,prof:prof.data});
   if(role==='admin'){
     const [a,p]=await Promise.all([
@@ -191,7 +210,7 @@ function go(t){
 function menuHtml(){
   return `<div class="who">${esc(myName)} · ${role==='admin'?'администратор':'работник'}</div>`+
     TABS.filter(([k])=>k!=='a'||role==='admin').map(([k,l])=>`<button data-act="go" data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')+
-    `<hr><button data-act="pwd">Сменить пароль</button><button data-act="logout">Выйти</button>`;
+    `<hr><button data-act="xmas">${xmasOn?'❄️ Новогодний вид: выкл':'Новогодний вид: вкл'}</button><button data-act="pwd">Сменить пароль</button><button data-act="logout">Выйти</button>`;
 }
 function openMenu(){ $('#menu').innerHTML=menuHtml(); $('#drawer').classList.add('on'); }
 function closeMenu(){ $('#drawer').classList.remove('on'); }
@@ -200,7 +219,8 @@ function calc_(k){
   const rs=S.c.filter(r=>r.date.startsWith(k)&&own(r)), wd=S.wd.filter(w=>w.date.startsWith(k)&&own(w)), ad=S.adj.filter(a=>a.date.startsWith(k)&&own(a));
   const sales=rs.reduce((s,r)=>s+ +r.amount,0), e=rs.reduce((s,r)=>s+ +r.earn,0);
   const base=wd.reduce((s,w)=>s+ +w.pay,0), adj=ad.reduce((s,a)=>s+(a.kind==='fine'?-1:1)*+a.amount,0);
-  return {rs,wd,ad,sales,e,base,adj,total:e+base+adj};
+  const sumK=k=>rs.filter(r=>(r.kind||'sale')===k).reduce((s,r)=>s+ +r.amount,0);
+  return {rs,wd,ad,sales,e,base,adj,total:e+base+adj,k:{sale:sumK('sale'),build:sumK('build'),plant:sumK('plant')}};
 }
 
 function render(){
@@ -230,11 +250,11 @@ function viewReceipts(){
   let g='<div class="wk">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<span>${d}</span>`).join('')+'</div><div class="gd">'+'<i></i>'.repeat(first);
   for(let d=1;d<=dim;d++){ const id=mo+'-'+pad(d); g+=`<button data-act="day" data-d="${id}" class="${wdSet.has(id)?'w':''} ${id===today?'t':''}">${d}${rcDays.has(id)?'<u></u>':''}</button>`; }
   g+='</div>';
-  const list=c.rs.map(r=>`<div class="row" data-act="editr" data-id="${r.id}"><div class="dot">${+r.amount<0?'↩️':'🧾'}</div><div class="l"><div class="a">${money(r.amount)}</div><div class="n">${esc(r.note)||'без заметки'} · ${dm(r.date)}</div></div><div class="e ${+r.earn<0?'neg':''}">${+r.earn>0?'+':''}${money(r.earn)}</div></div>`).join('');
+  const list=c.rs.map(r=>`<div class="row" data-act="editr" data-id="${r.id}"><div class="dot">${+r.amount<0?'↩️':'🧾'}</div><div class="l"><div class="a">${money(r.amount)}</div><div class="n">${RK[r.kind||'sale']} · ${esc(r.note)||'без заметки'} · ${dm(r.date)}</div></div><div class="e ${+r.earn<0?'neg':''}">${+r.earn>0?'+':''}${money(r.earn)}</div></div>`).join('');
   const adjs=c.ad.map(a=>`<div class="row" data-act="edita" data-id="${a.id}"><div class="dot">${a.kind==='fine'?'⚠️':a.kind==='tip'?'💝':'🎁'}</div><div class="l"><div class="a">${KIND[a.kind]}</div><div class="n">${esc(a.note)||'—'} · ${dm(a.date)}</div></div><div class="e ${a.kind==='fine'?'neg':''}">${a.kind==='fine'?'−':'+'}${money(a.amount)}</div></div>`).join('');
   return `${monthNav()}
-  <div class="hero"><small>Зарплата за месяц</small><div class="big">${money(c.total)}</div>
-    <div class="stats"><div><b>${money(c.base)}</b>оклад · ${c.wd.length} дн.</div><div><b>${money(c.e)}</b>${RATE}% с продаж</div><div><b>${money(c.adj)}</b>премии/штрафы</div><div><b>${c.rs.length}</b>чеков</div></div></div>
+  ${xmasOn?'<div class="card" style="text-align:center;background:linear-gradient(135deg,#d7263d,#f1c40f);color:#1a2e23;font-weight:800;margin-top:10px">🎄 С Новым годом! Пусть новый год будет щедрым 🎁</div>':''}<div class="hero"><small>Зарплата за месяц</small><div class="big">${money(c.total)}</div>
+    <div class="stats"><div><b>${money(c.base)}</b>оклад · ${c.wd.length} дн.</div><div><b>${money(c.e)}</b>${RATE}% с продаж</div><div><b>${money(c.adj)}</b>премии/штрафы</div><div><b>${money(c.k.sale)}</b>продажи</div><div><b>${money(c.k.build)}</b>сборки</div><div><b>${money(c.k.plant)}</b>комнатные</div></div></div>
   <div class="cal">${g}<div style="text-align:center;margin-top:10px;font-size:14px"><b>${c.wd.length}</b> раб. дн. · нажмите на число, чтобы отметить день</div></div>
   <div class="sec"><span>Чеки</span><span>${money(c.sales)}</span></div>${list||'<div class="empty">Чеков пока нет. Нажмите ＋</div>'}
   <div class="sec"><span>Премии, штрафы, чаевые</span></div>${adjs||'<div class="empty" style="padding:10px">Нет</div>'}
@@ -305,7 +325,7 @@ const fdt=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hou
 
 function byPerson(k){
   return S.prof.filter(p=>p.role==='worker').map(p=>{
-    const rs=S.c.filter(r=>r.date.startsWith(k)&&r.created_by===p.id);
+    const rs=S.c.filter(r=>r.date.startsWith(k)&&ownerOf(r)===p.id);
     const wd=S.wd.filter(w=>w.date.startsWith(k)&&w.created_by===p.id);
     const ad=S.adj.filter(a=>a.date.startsWith(k)&&a.created_by===p.id);
     const sales=rs.reduce((s,r)=>s+ +r.amount,0), e=rs.reduce((s,r)=>s+ +r.earn,0);
@@ -317,10 +337,10 @@ function byPerson(k){
 function checks(){
   const out=[], rs=S.c.filter(r=>r.date.startsWith(mo));
   rs.filter(r=>Math.abs(+r.amount)>300000).forEach(r=>out.push(['⚠️','Крупный чек '+money(r.amount)+' · '+dm(r.date)+(r.note?' · '+r.note:'')]));
-  const seen={}; rs.forEach(r=>{const k=r.date+'|'+r.amount; seen[k]=(seen[k]||0)+1;});
+  const seen={}; rs.forEach(r=>{const k=r.date+'|'+r.amount+'|'+r.created_by; seen[k]=(seen[k]||0)+1;});
   Object.entries(seen).filter(([,n])=>n>1).forEach(([k,n])=>{const [d,a]=k.split('|'); out.push(['🔁','Возможный дубль: '+money(a)+' за '+dm(d)+' (×'+n+')']);});
   const wdSet=new Set(S.wd.map(w=>w.date));
-  rs.filter(r=>!wdSet.has(r.date)).forEach(r=>out.push(['📅','Чек без рабочего дня: '+dm(r.date)+' · '+money(r.amount)]));
+  rs.filter(r=>!S.wd.some(w=>w.date===r.date&&w.created_by===r.created_by)).forEach(r=>out.push(['📅','Чек без рабочего дня: '+dm(r.date)+' · '+money(r.amount)]));
   S.ord.filter(o=>!o.done&&o.date<today).forEach(o=>out.push(['⏰','Просрочен заказ: '+o.title+' ('+dm(o.date)+')']));
   S.boxes.filter(b=>b.status==='checked'&&b.counted!=null&&b.expected!=null&&+b.counted!==+b.expected).forEach(b=>out.push(['📦','Не сходится: '+b.label+' — по надписи '+b.expected+', посчитано '+b.counted]));
   S.boxes.filter(b=>b.status==='pending').forEach(b=>out.push(['📦','Коробка не проверена: '+b.label]));
@@ -367,6 +387,12 @@ function viewAdmin(){
   <div class="chips">${chipsF}</div>
   <div class="chips">${chipsW}</div>
   <div class="card">${logHtml}</div>
+  <div class="sec"><span>Проценты с чеков</span></div>
+  <div class="card">
+    ${[['sale','Продажа'],['build','Сборка'],['plant','Комнатные']].map(([k,l])=>`<div class="kv"><span>${l}</span><span><input id="rt_${k}" inputmode="decimal" value="${RATE_BY[k]}" style="width:90px;text-align:right"> %</span></div>`).join('')}
+    <button class="wide" data-act="saverates">Сохранить проценты</button>
+    <div style="font-size:12px;color:var(--mut)">Новый процент действует на чеки, которые внесут после этого. Старые чеки сохраняют процент, с которым записаны.</div>
+  </div>
   <div class="sec"><span>Инструменты</span></div>
   <button class="wide" data-act="csvpeople">📊 Сводка по людям за месяц (CSV)</button>
   <button class="wide" data-act="backup">💾 Копия всех данных (файл JSON)</button>
@@ -386,6 +412,8 @@ function closeSheet(){ $('#ov').classList.remove('on'); }
 function formReceipt(r){
   return `<h3>${r?'Чек':'Новый чек'}</h3>
   <label class="f">Сумма чека, ₸</label><input id="f_amt" inputmode="decimal" value="${r?Math.abs(+r.amount):''}" placeholder="0" style="font-size:26px;text-align:center">
+  <label class="f">Тип</label><select id="f_kind">${Object.entries(RK).map(([k,l])=>`<option value="${k}" ${(r?.kind||'sale')===k?'selected':''}>${l}</option>`).join('')}</select>
+  <label class="f">Кто продал / собрал</label><select id="f_seller"><option value="" ${r?.no_pay?'selected':''}>Нет в приложении (в продажи магазина)</option>${S.prof.map(p=>`<option value="${p.id}" ${p.id===(r?.seller||r?.created_by||ownerId())?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
   <label class="f">Дата</label><input id="f_date" type="date" value="${r?r.date:today}">
   <label class="f">Заметка</label><input id="f_note" value="${esc(r?.note)}" placeholder="букет невесты и т.п.">
   <label class="f" style="display:flex;gap:8px;align-items:center"><input id="f_ret" type="checkbox" style="width:auto" ${r&&+r.amount<0?'checked':''}> Возврат (вычесть)</label>
@@ -559,22 +587,23 @@ async function save(table,payload,id,label){
   const q=id?sb.from(table).update(payload).eq('id',id):sb.from(table).insert(payload);
   const {error}=await q;
   if(error) throw error;
-  log((id?'Изменено: ':'Добавлено: ')+label, JSON.stringify(payload).slice(0,160));
+  log((id?'Изменено: ':'Добавлено: ')+label, '');
 }
 
 document.addEventListener('input',e=>{
-  if(e.target.id==='f_amt'||e.target.id==='f_ret'){
+  if(['f_amt','f_ret','f_kind','f_seller'].includes(e.target.id)){
     const a=parseFloat(($('#f_amt')?.value||'0').replace(',','.'))||0, neg=$('#f_ret')?.checked;
-    const p=$('#f_prev'); if(p) p.textContent=a?(neg?'−':'+')+money(a*RATE/100)+' к зарплате':'';
+    const p=$('#f_prev'); if(p) p.textContent=!a?'':(!$('#f_seller')?.value?'В продажи магазина, без начисления':(neg?'−':'+')+money(a*RATE_BY[$('#f_kind')?.value||'sale']/100)+' к зарплате');
   }
 });
-document.addEventListener('change',e=>{ if(e.target.id==='f_ret') e.target.dispatchEvent(new Event('input',{bubbles:true})); });
+document.addEventListener('change',e=>{ if(['f_ret','f_kind','f_seller'].includes(e.target.id)) e.target.dispatchEvent(new Event('input',{bubbles:true})); });
 
 document.addEventListener('click',async e=>{
   if(Date.now()-swipedAt<350){ return; }
   const t=e.target.closest('[data-act]');
   if(!t){ closeAllSwipes(); return; }
   if(t.dataset.act!=='swdel') closeOthers(t.closest('.sw'));
+  if(/^save/.test(t.dataset.act)){ if(window._busy) return; window._busy=true; setTimeout(()=>{window._busy=false;},1500); }
   if(t.id==='drawer'&&e.target!==t) return;
   const act=t.dataset.act, id=t.dataset.id;
   const err=m=>{ const el=$('#f_msg'); if(el) el.textContent=m; };
@@ -610,7 +639,9 @@ document.addEventListener('click',async e=>{
         const a=parseFloat(($('#f_amt').value||'').replace(',','.'));
         if(!(a>0)) return err('Введите сумму');
         const date=$('#f_date').value||today, neg=$('#f_ret').checked, amt=neg?-a:a;
-        const row={date,amount:amt,rate:RATE,earn:Math.round(amt*RATE)/100,note:$('#f_note').value.trim()};
+        const kind=$('#f_kind').value, rate=RATE_BY[kind];
+        const sv=$('#f_seller').value, noPay=!sv;
+        const row={date,amount:amt,kind,seller:sv||null,no_pay:noPay,rate,earn:noPay?0:Math.round(amt*rate)/100,note:$('#f_note').value.trim()};
         if(!id) row.created_by=ownerId();
         closeSheet(); await save('receipts',row,id||null,'чек '+money(amt)+' ('+date+')');
         if(!S.wd.some(w=>w.date===date&&w.created_by===ownerId())&&!id) await sb.from('work_days').insert({date,pay:DAY_PAY,created_by:ownerId()});
@@ -700,6 +731,15 @@ document.addEventListener('click',async e=>{
       case 'admf': adm.f=t.dataset.v; render(); break;
       case 'admw': adm.who=t.dataset.v; render(); break;
       case 'uview': viewUser=t.dataset.v; render(); break;
+      case 'xmas': xmasOn=!xmasOn; localStorage.setItem('xmas',xmasOn?'1':'0'); applyXmas(); openMenu(); break;
+      case 'saverates': {
+        if(role!=='admin') break;
+        const rows=['sale','build','plant'].map(k=>({key:'rate_'+k,value:parseFloat(($('#rt_'+k).value||'').replace(',','.'))}));
+        if(rows.some(r=>!(r.value>=0&&r.value<100))) { alert('Процент от 0 до 100'); break; }
+        const {error}=await sb.from('app_settings').upsert(rows); if(error) throw error;
+        rows.forEach(r=>RATE_BY[r.key.slice(5)]=r.value);
+        await log('Проценты изменены','Продажа '+RATE_BY.sale+'%, сборка '+RATE_BY.build+'%, комнатные '+RATE_BY.plant+'%');
+        render(); toast('Проценты сохранены'); break; }
       case 'csvpeople': {
         const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
         const rows=[['Имя','Раб. дней','Чеков','Продажи','% с продаж','Оклад','Премии и штрафы','Итого']];
@@ -742,7 +782,7 @@ async function exportCsv(){
   const c=calc_(mo);
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=[['Дата','Тип','Описание','Сумма','Начислено']];
-  c.rs.forEach(r=>rows.push([r.date,+r.amount<0?'Возврат':'Чек',r.note||'',r.amount,r.earn]));
+  c.rs.forEach(r=>rows.push([r.date,+r.amount<0?'Возврат':RK[r.kind||'sale'],r.note||'',r.amount,r.earn]));
   c.wd.forEach(w=>rows.push([w.date,'Рабочий день','',w.pay,w.pay]));
   c.ad.forEach(a=>rows.push([a.date,KIND[a.kind],a.note||'',a.amount,(a.kind==='fine'?-1:1)*a.amount]));
   rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
