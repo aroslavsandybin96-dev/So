@@ -81,6 +81,15 @@ input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--b
 :root.xmas .fab{background:linear-gradient(135deg,#d7263d,#f1c40f);color:#1a2e23}
 .flake{position:fixed;top:-6vh;color:#fff;pointer-events:none;z-index:2;animation:fall linear infinite;text-shadow:0 0 6px rgba(255,255,255,.6)}
 @keyframes fall{to{transform:translate3d(24px,110vh,0) rotate(360deg)}}
+.lgday{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;padding:12px 2px 6px}
+.lg{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--ln)}.lg:last-child{border:0}
+.lgi{width:30px;height:30px;border-radius:10px;background:var(--ln);display:grid;place-items:center;font-size:14px;flex:0 0 30px}
+.lgb{flex:1;min-width:0}.lgt{font-size:14px;font-weight:600;line-height:1.3}.lgd{font-size:13px;opacity:.8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lgm{font-size:12px;color:var(--mut);margin-top:2px}
+.lgday{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;padding:10px 2px 4px}
+.lg{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--ln);font-size:13px}
+.lg:last-child{border:0}
+.lgt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgm{flex:0 0 auto;color:var(--mut);font-size:12px}
 .noanim .card,.noanim .row,.noanim .hero,.noanim .sw-in,.noanim .cal{animation:none!important}
 .kv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--ln);font-size:15px}.kv:last-child{border:0}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0 10px;padding-bottom:2px}.chips button{border:0;background:var(--card);color:var(--mut);padding:7px 13px;border-radius:99px;font-weight:600;font-size:13px;white-space:nowrap;box-shadow:var(--sh)}.chips button.on{background:var(--ac);color:#fff}
@@ -111,7 +120,9 @@ const RATE=3.5, DAY_PAY=7000;
 let RATE_BY={sale:RATE,build:RATE,plant:RATE};
 const RK={sale:'Продажа',build:'Сборка',plant:'Комнатные'};
 const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-const KIND={bonus:'Премия',tip:'Чаевые',fine:'Штраф'};
+const KIND={bonus:'Премия',tip:'Чаевые',fine:'Штраф',advance:'Аванс'};
+const NEG=k=>k==='fine'||k==='advance';
+const KL=x=>(x&&x.kind==='fine'&&/^аванс/i.test(x.note||''))?'Аванс':KIND[x&&x.kind];
 const TABS=[['c','Чеки и зарплата'],['o','Заказы'],['p','Поставки'],['n','Заметки'],['k','Калькулятор'],['t','Итоги'],['a','Админка']];
 
 const $=s=>document.querySelector(s);
@@ -227,7 +238,7 @@ function closeMenu(){ $('#drawer').classList.remove('on'); }
 function calc_(k){
   const rs=S.c.filter(r=>r.date.startsWith(k)&&own(r)), wd=S.wd.filter(w=>w.date.startsWith(k)&&own(w)), ad=S.adj.filter(a=>a.date.startsWith(k)&&own(a));
   const sales=rs.reduce((s,r)=>s+ +r.amount,0), e=rs.reduce((s,r)=>s+ +r.earn,0);
-  const base=wd.reduce((s,w)=>s+ +w.pay,0), adj=ad.reduce((s,a)=>s+(a.kind==='fine'?-1:1)*+a.amount,0);
+  const base=wd.reduce((s,w)=>s+ +w.pay,0), adj=ad.reduce((s,a)=>s+(NEG(a.kind)?-1:1)*+a.amount,0);
   const sumK=k=>rs.filter(r=>(r.kind||'sale')===k).reduce((s,r)=>s+ +r.amount,0);
   return {rs,wd,ad,sales,e,base,adj,total:e+base+adj,k:{sale:sumK('sale'),build:sumK('build'),plant:sumK('plant')}};
 }
@@ -260,7 +271,7 @@ function viewReceipts(){
   for(let d=1;d<=dim;d++){ const id=mo+'-'+pad(d); g+=`<button data-act="day" data-d="${id}" class="${wdSet.has(id)?'w':''} ${id===today?'t':''}">${d}${rcDays.has(id)?'<u></u>':''}</button>`; }
   g+='</div>';
   const list=c.rs.map(r=>`<div class="row" data-act="editr" data-id="${r.id}"><div class="dot">${+r.amount<0?'↩️':'🧾'}</div><div class="l"><div class="a">${money(r.amount)}</div><div class="n">${RK[r.kind||'sale']} · ${esc(r.note)||'без заметки'} · ${dm(r.date)}</div></div><div class="e ${+r.earn<0?'neg':''}">${+r.earn>0?'+':''}${money(r.earn)}</div></div>`).join('');
-  const adjs=c.ad.map(a=>`<div class="row" data-act="edita" data-id="${a.id}"><div class="dot">${a.kind==='fine'?'⚠️':a.kind==='tip'?'💝':'🎁'}</div><div class="l"><div class="a">${KIND[a.kind]}</div><div class="n">${esc(a.note)||'—'} · ${dm(a.date)}</div></div><div class="e ${a.kind==='fine'?'neg':''}">${a.kind==='fine'?'−':'+'}${money(a.amount)}</div></div>`).join('');
+  const adjs=c.ad.map(a=>`<div class="row" data-act="edita" data-id="${a.id}"><div class="dot">${KL(a)==='Аванс'?'💸':NEG(a.kind)?'⚠️':a.kind==='tip'?'💝':'🎁'}</div><div class="l"><div class="a">${KL(a)}</div><div class="n">${esc(a.note)||'—'} · ${dm(a.date)}</div></div><div class="e ${NEG(a.kind)?'neg':''}">${NEG(a.kind)?'−':'+'}${money(a.amount)}</div></div>`).join('');
   return `${monthNav()}
   ${xmasOn?'<div class="card" style="text-align:center;background:linear-gradient(135deg,#d7263d,#f1c40f);color:#1a2e23;font-weight:800;margin-top:10px">🎄 С Новым годом! Пусть новый год будет щедрым 🎁</div>':''}<div class="hero"><small>Зарплата за месяц</small><div class="big">${money(c.total)}</div>
     <div class="stats"><div><b>${money(c.base)}</b>оклад · ${c.wd.length} дн.</div><div><b>${money(c.e)}</b>${RATE}% с продаж</div><div><b>${money(c.adj)}</b>премии/штрафы</div><div><b>${money(c.k.sale)}</b>продажи</div><div><b>${money(c.k.build)}</b>сборки</div><div><b>${money(c.k.plant)}</b>комнатные</div></div></div>
@@ -338,7 +349,7 @@ function byPerson(k){
     const wd=S.wd.filter(w=>w.date.startsWith(k)&&w.created_by===p.id);
     const ad=S.adj.filter(a=>a.date.startsWith(k)&&a.created_by===p.id);
     const sales=rs.reduce((s,r)=>s+ +r.amount,0), e=rs.reduce((s,r)=>s+ +r.earn,0);
-    const base=wd.reduce((s,w)=>s+ +w.pay,0), adj=ad.reduce((s,a)=>s+(a.kind==='fine'?-1:1)*+a.amount,0);
+    const base=wd.reduce((s,w)=>s+ +w.pay,0), adj=ad.reduce((s,a)=>s+(NEG(a.kind)?-1:1)*+a.amount,0);
     return {p,rs,wd,sales,e,base,adj,total:e+base+adj};
   });
 }
@@ -383,10 +394,20 @@ function viewAdmin(){
   const alHtml=al.length?al.slice(0,25).map(([i,t])=>`<div class="row"><div class="dot">${i}</div><div class="l"><div style="white-space:normal;font-size:14px">${esc(t)}</div></div></div>`).join('')+(al.length>25?`<div class="empty" style="padding:6px">и ещё ${al.length-25}</div>`:''):'<div class="card" style="color:var(--ok);font-weight:600">Проблем за этот месяц не найдено ✓</div>';
 
   const F=FILTERS.find(f=>f[0]===adm.f)||FILTERS[0];
-  const logs=S.aud.filter(x=>F[2](x)&&(adm.who==='all'||x.user_id===adm.who)).slice(0,150);
+  const allLogs=S.aud.filter(x=>F[2](x)&&(adm.who==='all'||x.user_id===adm.who));
+  const logs=allLogs.slice(0,adm.lim||40);
   const chipsF=FILTERS.map(([k,l])=>`<button data-act="admf" data-v="${k}" class="${adm.f===k?'on':''}">${l}</button>`).join('');
   const chipsW=[['all','Все'],...S.prof.map(p=>[p.id,p.name])].map(([k,l])=>`<button data-act="admw" data-v="${k}" class="${adm.who===k?'on':''}">${esc(l)}</button>`).join('');
-  const logHtml=logs.map(x=>`<div class="log"><b>${esc(x.action)}</b> ${esc(x.details)}<small>${esc(who(x.user_id))} · ${fdt(x.at)}</small></div>`).join('')||'<div class="empty">Записей нет</div>';
+const icon=t=>/чек/i.test(t)?'🧾':/рабоч|премия|штраф|чаев|аванс/i.test(t)?'💰':/заказ/i.test(t)?'📋':/поставк|коробк|разоб/i.test(t)?'📦':/вход|пароль/i.test(t)?'🔑':'•';
+  const dayOf=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});
+  let logHtml='', lastDay='';
+  logs.forEach(x=>{
+    const dk=dayOf(x.at);
+    if(dk!==lastDay){ logHtml+=`<div class="lgday">${dk}</div>`; lastDay=dk; }
+    logHtml+=`<div class="lg"><span class="lgt">${icon(x.action)} ${esc(x.action)}</span><span class="lgm">${esc(who(x.user_id))} · ${new Date(x.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}</span></div>`;
+  });
+  if(!logHtml) logHtml='<div class="empty">Записей нет</div>';
+  if(allLogs.length>logs.length) logHtml+=`<button class="wide" data-act="admmore">Показать ещё (${allLogs.length-logs.length})</button>`;
 
   return `${monthNav()}
   <div class="sec"><span>Сейчас</span></div>${tiles}${live}
@@ -432,10 +453,10 @@ function formReceipt(r){
 }
 function formAdj(a){
   return `<h3>${a?'Изменить':'Премия, штраф или чаевые'}</h3>
-  <label class="f">Вид</label><select id="f_kind">${Object.entries(KIND).map(([k,l])=>`<option value="${k}" ${a&&a.kind===k?'selected':''}>${l}</option>`).join('')}</select>
+  <label class="f">Вид</label><select id="f_kind">${Object.entries(KIND).map(([k,l])=>`<option value="${k}" ${a&&KL(a)===KIND[k]?'selected':''}>${l}</option>`).join('')}</select>
   <label class="f">Сумма, ₸</label><input id="f_amt" inputmode="decimal" value="${a?a.amount:''}">
   <label class="f">Дата</label><input id="f_date" type="date" value="${a?a.date:today}">
-  <label class="f">Пояснение</label><input id="f_note" value="${esc(a?.note)}">
+  <label class="f">Пояснение</label><input id="f_note" value="${esc((a?.note||'').replace(/^аванс:?\s*/i,''))}">
   <div class="msg" id="f_msg"></div>
   <div class="btns">${a?`<button class="dl" data-act="dela" data-id="${a.id}">Удалить</button>`:''}<button class="sc" data-act="closesheet">Отмена</button><button class="pri" data-act="savea" data-id="${a?a.id:''}">Сохранить</button></div>`;
 }
@@ -660,11 +681,12 @@ document.addEventListener('click',async e=>{
       case 'edita': openSheet(formAdj(S.adj.find(a=>a.id===id))); break;
       case 'savea': {
         const a=parseFloat(($('#f_amt').value||'').replace(',','.')); if(!(a>0)) return err('Введите сумму');
-        const row={kind:$('#f_kind').value,amount:a,date:$('#f_date').value||today,note:$('#f_note').value.trim()};
+        const selK=$('#f_kind').value, plain=$('#f_note').value.trim();
+        const row={kind:selK==='advance'?'fine':selK,amount:a,date:$('#f_date').value||today,note:selK==='advance'?('Аванс'+(plain?': '+plain:'')):plain};
         if(!id) row.created_by=ownerId();
-        closeSheet(); await save('adjustments',row,id||null,KIND[row.kind]+' '+money(a));
+        closeSheet(); await save('adjustments',row,id||null,KL(row)+' '+money(a));
         closeSheet(); await reload(); render(); break; }
-      case 'dela': { if(!confirm('Удалить?')) return; const a=S.adj.find(x=>x.id===id); await sb.from('adjustments').delete().eq('id',id); await log('Удалено: '+KIND[a?.kind],money(a?.amount)); closeSheet(); await reload(); render(); break; }
+      case 'dela': { if(!confirm('Удалить?')) return; const a=S.adj.find(x=>x.id===id); await sb.from('adjustments').delete().eq('id',id); await log('Удалено: '+KL(a),money(a?.amount)); closeSheet(); await reload(); render(); break; }
       case 'odone': {
         const o=S.ord.find(x=>x.id===id); o.done=!o.done; render();
         sb.from('orders').update({done:o.done}).eq('id',id).then(({error})=>{ if(error){ alert(error.message); reload().then(render); } });
@@ -737,8 +759,9 @@ document.addEventListener('click',async e=>{
         sup.status=st; render(); if($('#ov').classList.contains('on')) openSupply(id);
         sb.from('supplies').update({status:st}).eq('id',id).then(({error})=>{ if(error){ alert(error.message); reload().then(render); } });
         log(st==='closed'?'Поставка завершена':'Поставка снова в работе',sup.supplier||''); break; }
-      case 'admf': adm.f=t.dataset.v; render(); break;
-      case 'admw': adm.who=t.dataset.v; render(); break;
+      case 'admf': adm.f=t.dataset.v; adm.lim=40; render(); break;
+      case 'admw': adm.who=t.dataset.v; adm.lim=40; render(); break;
+      case 'admmore': adm.lim=(adm.lim||40)+40; render(); break;
       case 'uview': viewUser=t.dataset.v; render(); break;
       case 'xmas': xmasOn=!xmasOn; localStorage.setItem('xmas',xmasOn?'1':'0'); applyXmas(); openMenu(); break;
       case 'saverates': {
@@ -793,7 +816,7 @@ async function exportCsv(){
   const rows=[['Дата','Тип','Описание','Сумма','Начислено']];
   c.rs.forEach(r=>rows.push([r.date,+r.amount<0?'Возврат':RK[r.kind||'sale'],r.note||'',r.amount,r.earn]));
   c.wd.forEach(w=>rows.push([w.date,'Рабочий день','',w.pay,w.pay]));
-  c.ad.forEach(a=>rows.push([a.date,KIND[a.kind],a.note||'',a.amount,(a.kind==='fine'?-1:1)*a.amount]));
+  c.ad.forEach(a=>rows.push([a.date,KL(a),a.note||'',a.amount,(NEG(a.kind)?-1:1)*a.amount]));
   rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   rows.push(['','','ИТОГО','',c.total]);
   const csv='\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n');
