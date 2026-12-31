@@ -104,7 +104,6 @@ input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--b
 <button class="fab" id="fab" data-act="fab" hidden aria-label="Добавить">＋</button>
 <div class="ov" id="ov"><div class="pan" id="pan"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL='https://yjjtklsvghaenqvxncwq.supabase.co';
 const SB_KEY='sb_publishable_ZA97aLheGD6zayIb8KVw-A_8sbzIulI';
@@ -140,8 +139,18 @@ function who(id){ return S.prof.find(p=>p.id===id)?.name || '—'; }
 
 async function log(action,details){ try{ await sb.from('audit').insert({action,details:details||''}); }catch(e){} }
 
+function loadLib(){
+  const urls=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2.49.1/dist/umd/supabase.js'];
+  const ready=()=>!!(window.supabase&&window.supabase.createClient);
+  return new Promise((ok,no)=>{
+    let i=0;
+    const next=()=>{ if(ready()) return ok(); if(i>=urls.length) return no(new Error('не загрузилась библиотека базы, проверьте интернет и обновите страницу')); const sc=document.createElement('script'); sc.src=urls[i++]; sc.onload=next; sc.onerror=next; document.head.appendChild(sc); };
+    next();
+  });
+}
 async function boot(){
   applyXmas();
+  await loadLib();
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   const {data}=await sb.auth.getSession();
   if(data.session) await enter(data.session.user); else loginScreen();
